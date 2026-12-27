@@ -4,53 +4,14 @@ import { API_BASE_URL } from '../config/api';
 
 export default function LoginPage({ onLoginSuccess, theme }) {
   const isHoneybee = theme !== 'obsidian' && !(typeof document !== 'undefined' && document.body.classList.contains('theme-obsidian'));
-  const [loginType, setLoginType] = useState('MEMBER'); // 'MEMBER' or 'ADMIN'
-  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isRequestingGps, setIsRequestingGps] = useState(false);
 
-  // Switch to Admin
-  const selectAdminTab = () => {
-    setLoginType('ADMIN');
-    setEmail('');
-    setPassword('');
-    setErrorMessage('');
-  };
-
-  // Switch to Member
-  const selectMemberTab = () => {
-    setLoginType('MEMBER');
-    setName('');
-    setPhone('');
-    setPassword('');
-    setErrorMessage('');
-  };
-
   const handleLogin = async (e) => {
     e.preventDefault();
     setErrorMessage('');
-
-    if (loginType === 'ADMIN') {
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/admin/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email.trim(), password: password.trim() })
-        });
-        const data = await res.json();
-        if (data.success && data.admin) {
-          onLoginSuccess(data.admin);
-        } else {
-          setErrorMessage(data.message || 'Invalid Administrator credentials.');
-        }
-      } catch (err) {
-        setErrorMessage('Administrator authentication service unreachable. Please ensure the server is running.');
-      }
-      return;
-    }
 
     // Member Login - check 10 numeric digits
     const cleanPhone = phone.replace(/\D/g, '');
@@ -121,7 +82,7 @@ export default function LoginPage({ onLoginSuccess, theme }) {
       position: 'relative'
     }}>
       <div className="pro-card" style={{
-        maxWidth: '460px',
+        maxWidth: '420px',
         width: '100%',
         padding: '36px 30px',
         background: isHoneybee ? '#ffffff' : '#121215',
@@ -155,67 +116,8 @@ export default function LoginPage({ onLoginSuccess, theme }) {
           </p>
         </div>
 
-        {/* Tab Switcher: Member vs Admin */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: '6px',
-          background: isHoneybee ? '#f4f4f5' : '#18181b',
-          padding: '4px',
-          borderRadius: '8px',
-          marginBottom: '20px',
-          border: isHoneybee ? '1.5px solid #18181b' : '1.5px solid #27272a'
-        }}>
-          <button
-            type="button"
-            onClick={selectMemberTab}
-            style={{
-              padding: '10px',
-              borderRadius: '6px',
-              border: loginType === 'MEMBER' ? '1.5px solid #000000' : '1.5px solid transparent',
-              background: loginType === 'MEMBER' ? '#facc15' : 'transparent',
-              color: loginType === 'MEMBER' ? '#000000' : (isHoneybee ? '#71717a' : '#a1a1aa'),
-              fontWeight: 800,
-              fontSize: '0.85rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              boxShadow: loginType === 'MEMBER' ? '2px 2px 0px #000000' : 'none'
-            }}
-          >
-            <Bike size={16} color={loginType === 'MEMBER' ? '#000000' : (isHoneybee ? '#71717a' : '#a1a1aa')} />
-            <span>Member Login</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={selectAdminTab}
-            style={{
-              padding: '10px',
-              borderRadius: '6px',
-              border: loginType === 'ADMIN' ? '1.5px solid #000000' : '1.5px solid transparent',
-              background: loginType === 'ADMIN' ? '#facc15' : 'transparent',
-              color: loginType === 'ADMIN' ? '#000000' : (isHoneybee ? '#71717a' : '#a1a1aa'),
-              fontWeight: 800,
-              fontSize: '0.85rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              boxShadow: loginType === 'ADMIN' ? '2px 2px 0px #000000' : 'none'
-            }}
-          >
-            <ShieldCheck size={16} color={loginType === 'ADMIN' ? '#000000' : (isHoneybee ? '#71717a' : '#a1a1aa')} />
-            <span>Admin Portal</span>
-          </button>
-        </div>
-
         {/* GPS Notice for Members */}
-        {loginType === 'MEMBER' && (
-          <div style={{
+        <div style={{
             background: isHoneybee ? '#fefce8' : '#18181b',
             border: isHoneybee ? '1.5px solid #18181b' : '1.5px solid #3f3f46',
             borderRadius: '8px',
@@ -231,7 +133,6 @@ export default function LoginPage({ onLoginSuccess, theme }) {
             <MapPin size={16} color="#ca8a04" />
             <span style={{ fontWeight: 600 }}>Signing in automatically requests device GPS to map nearby chargers & rescuers.</span>
           </div>
-        )}
 
         {/* Error Alert */}
         {errorMessage && (
@@ -255,64 +156,12 @@ export default function LoginPage({ onLoginSuccess, theme }) {
         )}
 
         <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {loginType === 'ADMIN' ? (
-            <>
-              <div>
-                <label style={{ fontSize: '0.8rem', color: isHoneybee ? '#18181b' : '#f4f4f5', display: 'block', marginBottom: '4px', fontWeight: 700 }}>
-                  Admin Email
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <Mail size={16} color="#71717a" style={{ position: 'absolute', left: '12px', top: '12px' }} />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="input-pro"
-                    style={{
-                      paddingLeft: '36px',
-                      border: isHoneybee ? '1.5px solid #18181b' : '1.5px solid #3f3f46',
-                      borderRadius: '6px',
-                      background: isHoneybee ? '#ffffff' : '#18181b',
-                      color: isHoneybee ? '#000000' : '#f4f4f5'
-                    }}
-                    placeholder="admin@domain.com"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ fontSize: '0.8rem', color: isHoneybee ? '#18181b' : '#f4f4f5', display: 'block', marginBottom: '4px', fontWeight: 700 }}>
-                  Admin Password
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <Lock size={16} color="#71717a" style={{ position: 'absolute', left: '12px', top: '12px' }} />
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="input-pro"
-                    style={{
-                      paddingLeft: '36px',
-                      border: isHoneybee ? '1.5px solid #18181b' : '1.5px solid #3f3f46',
-                      borderRadius: '6px',
-                      background: isHoneybee ? '#ffffff' : '#18181b',
-                      color: isHoneybee ? '#000000' : '#f4f4f5'
-                    }}
-                    placeholder="Enter admin password"
-                  />
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              <div>
-                <label style={{ fontSize: '0.8rem', color: isHoneybee ? '#18181b' : '#f4f4f5', display: 'block', marginBottom: '4px', fontWeight: 700 }}>
-                  Full Name
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <User size={16} color="#71717a" style={{ position: 'absolute', left: '12px', top: '12px' }} />
+          <div>
+            <label style={{ fontSize: '0.8rem', color: isHoneybee ? '#18181b' : '#f4f4f5', display: 'block', marginBottom: '4px', fontWeight: 700 }}>
+              Full Name
+            </label>
+            <div style={{ position: 'relative' }}>
+              <User size={16} color="#71717a" style={{ position: 'absolute', left: '12px', top: '12px' }} />
                   <input
                     type="text"
                     required
@@ -389,8 +238,6 @@ export default function LoginPage({ onLoginSuccess, theme }) {
                   />
                 </div>
               </div>
-            </>
-          )}
 
           <button
             type="submit"

@@ -1,10 +1,34 @@
 import express from 'express';
+import jwt from 'jsonwebtoken';
 import { getStations, updateStationStatus, deleteStation } from '../services/stationDB.js';
 import { providers } from './providers.js';
 import { helpRequests } from './requests.js';
 import { contactUnlocks } from './unlock.js';
 
 const router = express.Router();
+
+// JWT verification middleware for protected admin routes
+const requireAdminAuth = (req, res, next) => {
+  if (req.path === '/login') return next();
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  if (!token) {
+    return res.status(401).json({ success: false, message: 'Admin authentication required.' });
+  }
+  try {
+    const secret = process.env.JWT_SECRET || process.env.ADMIN_PASSWORD;
+    const decoded = jwt.verify(token, secret);
+    if (decoded?.role !== 'ADMIN') {
+      return res.status(403).json({ success: false, message: 'Forbidden: Admin role required.' });
+    }
+    req.admin = decoded;
+    return next();
+  } catch (err) {
+    return res.status(401).json({ success: false, message: 'Invalid or expired admin session.' });
+  }
+};
+
+router.use(requireAdminAuth);
 
 // Real Pro Subscriptions Store (populated on user checkout or admin pass)
 let subscriptions = [];
@@ -29,15 +53,22 @@ router.post('/login', (req, res) => {
   const validEmails = [adminEmail, 'admin@evsahayak.com', 'gopal gupta'];
 
   if (validEmails.includes(enteredEmail) && (password || '').trim() === adminPass) {
+    const adminPayload = {
+      name: process.env.ADMIN_NAME || 'Gopal Gupta',
+      email: adminEmail,
+      role: 'ADMIN',
+      location: { lat: 12.9716, lng: 77.5946, address: 'Bengaluru Central Command' }
+    };
+    const token = jwt.sign(
+      { email: adminEmail, role: 'ADMIN' },
+      process.env.JWT_SECRET || adminPass,
+      { expiresIn: '7d' }
+    );
     return res.json({
       success: true,
       message: 'Administrator authentication successful',
-      admin: {
-        name: process.env.ADMIN_NAME || 'Gopal Gupta',
-        email: adminEmail,
-        role: 'ADMIN',
-        location: { lat: 12.9716, lng: 77.5946, address: 'Bengaluru Central Command' }
-      }
+      token,
+      admin: adminPayload
     });
   }
 

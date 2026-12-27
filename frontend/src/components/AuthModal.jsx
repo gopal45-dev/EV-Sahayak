@@ -37,7 +37,7 @@ export default function AuthModal({ isOpen, onClose, onLogin, currentUser }) {
     <div className="modal-overlay">
       <div className="pro-card" style={{
         width: '100%',
-        maxWidth: '440px',
+        maxWidth: '420px',
         background: '#0f172a',
         border: '1px solid #334155',
         borderRadius: '16px',
@@ -123,27 +123,6 @@ export default function AuthModal({ isOpen, onClose, onLogin, currentUser }) {
             <span>Helper</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => handleRoleSelect('ADMIN')}
-            style={{
-              background: role === 'ADMIN' ? '#1e293b' : 'transparent',
-              color: role === 'ADMIN' ? '#ffffff' : '#94a3b8',
-              border: 'none',
-              borderRadius: '8px',
-              padding: '8px 4px',
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '4px'
-            }}
-          >
-            <ShieldCheck size={16} color={role === 'ADMIN' ? '#f59e0b' : '#64748b'} />
-            <span>Admin</span>
-          </button>
         </div>
 
         {/* Role Information Banner */}

@@ -38,6 +38,8 @@ const initStorage = () => {
 
 initStorage();
 
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const isMongoActive = () => mongoose.connection.readyState === 1;
 
 /**
@@ -52,18 +54,19 @@ export const getStations = async (filters = {}) => {
       if (verifiedOnly === 'true') {
         mongoQuery.verificationStatus = 'VERIFIED';
       }
-      if (operator && operator !== 'ALL') {
-        mongoQuery.operator = new RegExp(`^${operator}$`, 'i');
+      if (operator && typeof operator === 'string' && operator !== 'ALL') {
+        mongoQuery.operator = new RegExp(`^${escapeRegex(operator)}$`, 'i');
       }
-      if (connector && connector !== 'ALL') {
+      if (connector && typeof connector === 'string' && connector !== 'ALL') {
         mongoQuery['connectors.connectorType'] = connector;
       }
-      if (query) {
+      if (query && typeof query === 'string') {
+        const safeQuery = escapeRegex(query);
         mongoQuery.$or = [
-          { name: new RegExp(query, 'i') },
-          { address: new RegExp(query, 'i') },
-          { operator: new RegExp(query, 'i') },
-          { landmark: new RegExp(query, 'i') }
+          { name: new RegExp(safeQuery, 'i') },
+          { address: new RegExp(safeQuery, 'i') },
+          { operator: new RegExp(safeQuery, 'i') },
+          { landmark: new RegExp(safeQuery, 'i') }
         ];
       }
       const stations = await Station.find(mongoQuery).lean();

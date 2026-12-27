@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import LoginPage from './components/LoginPage';
+import AdminLoginPage from './components/AdminLoginPage';
 import AdminWorkspace from './components/AdminWorkspace';
 import Sidebar from './components/Sidebar';
 import TopNavbar from './components/TopNavbar';
@@ -348,9 +349,31 @@ export default function App() {
     });
   };
 
-  // 1. Initial State: If not logged in, render the Login Page first
+  // 1. Initial State: If not logged in, render AdminLoginPage on port 5174 / admin mode / /admin / #admin, otherwise regular LoginPage
+  const isAdminRoute = typeof window !== 'undefined' && (
+    window.location.port === '5174' ||
+    import.meta.env.MODE === 'admin' ||
+    window.location.pathname.startsWith('/admin') ||
+    window.location.hash === '#admin'
+  );
   if (!currentUser) {
-    return <LoginPage onLoginSuccess={handleLoginSuccess} theme={theme} />;
+    if (isAdminRoute) {
+      return (
+        <AdminLoginPage
+          onLoginSuccess={handleLoginSuccess}
+          onBackToApp={() => {
+            window.history.replaceState(null, '', '/');
+            window.location.reload();
+          }}
+          theme={theme}
+        />
+      );
+    }
+    return (
+      <div style={{ maxWidth: '430px', margin: '0 auto', minHeight: '100vh', boxShadow: '0 0 30px rgba(0,0,0,0.15)' }}>
+        <LoginPage onLoginSuccess={handleLoginSuccess} theme={theme} />
+      </div>
+    );
   }
 
   // 2. Admin Role: If admin logged in (guptagopaldilipd@gmail.com), render dedicated Admin Workspace
