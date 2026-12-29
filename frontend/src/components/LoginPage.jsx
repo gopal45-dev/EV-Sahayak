@@ -5,6 +5,7 @@ import { API_BASE_URL } from '../config/api';
 export default function LoginPage({ onLoginSuccess, theme }) {
   const isHoneybee = theme !== 'obsidian' && !(typeof document !== 'undefined' && document.body.classList.contains('theme-obsidian'));
   const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isRequestingGps, setIsRequestingGps] = useState(false);
