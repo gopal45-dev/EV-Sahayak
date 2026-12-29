@@ -272,4 +272,45 @@ router.post('/triages/reject/:id', async (req, res) => {
   }
 });
 
+// In-memory User Management store (riders & helpers)
+let managedUsers = [
+  { id: 'usr_101', name: 'Pooja R.', phone: '9876543210', role: 'MEMBER', status: 'ACTIVE', warnings: [] },
+  { id: 'usr_102', name: 'Karthik M.', phone: '9845012345', role: 'MEMBER', status: 'ACTIVE', warnings: [] },
+  { id: 'usr_103', name: 'Ramesh K. (Helper)', phone: '9900112233', role: 'PROVIDER', status: 'ACTIVE', warnings: [] }
+];
+
+// GET /api/admin/users - List all users for moderation
+router.get('/users', (req, res) => {
+  res.json({ success: true, users: managedUsers });
+});
+
+// PATCH /api/admin/users/:id/ban - Ban or unban a user
+router.patch('/users/:id/ban', (req, res) => {
+  const user = managedUsers.find(u => u.id === req.params.id);
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'User not found' });
+  }
+  user.status = user.status === 'BANNED' ? 'ACTIVE' : 'BANNED';
+  res.json({ success: true, message: `User ${user.name} is now ${user.status}`, user });
+});
+
+// POST /api/admin/users/:id/warn - Send a warning message to a user
+router.post('/users/:id/warn', (req, res) => {
+  const { message } = req.body;
+  if (!message || typeof message !== 'string' || !message.trim()) {
+    return res.status(400).json({ success: false, message: 'Warning message is required' });
+  }
+  const user = managedUsers.find(u => u.id === req.params.id);
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'User not found' });
+  }
+  const warning = {
+    id: `warn_${Date.now()}`,
+    message: message.trim(),
+    sentAt: new Date().toISOString()
+  };
+  user.warnings.unshift(warning);
+  res.json({ success: true, message: `Warning sent to ${user.name}`, warning, user });
+});
+
 export const adminRouter = router;

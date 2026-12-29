@@ -8,7 +8,8 @@ import { API_BASE_URL } from '../config/api';
 
 export default function AdminWorkspace({ adminUser, onLogout, stations = [], helpers = [], onSwitchToRider, theme = 'honeybee' }) {
   const isHoneybee = theme !== 'obsidian';
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview', 'missions', 'subscriptions', 'stations', 'providers', 'complaints'
+  const [activeTab, setActiveTab] = useState('overview'); // 'overview', 'missions', 'subscriptions', 'stations', 'providers', 'complaints', 'users'
+  const adminHeaders = adminUser?.token ? { Authorization: `Bearer ${adminUser.token}` } : {};
   
   // Local state for moderating stations & helpers
   const [stationList, setStationList] = useState(stations);
@@ -62,7 +63,7 @@ export default function AdminWorkspace({ adminUser, onLogout, stations = [], hel
   useEffect(() => {
     const fetchSubscriptions = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/admin/subscriptions`);
+        const res = await fetch(`${API_BASE_URL}/api/admin/subscriptions`, { headers: adminHeaders });
         const data = await res.json();
         if (data.success && Array.isArray(data.subscriptions)) {
           setSubscriptions(data.subscriptions);
@@ -78,7 +79,7 @@ export default function AdminWorkspace({ adminUser, onLogout, stations = [], hel
   useEffect(() => {
     const fetchMissions = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/admin/missions`);
+        const res = await fetch(`${API_BASE_URL}/api/admin/missions`, { headers: adminHeaders });
         const data = await res.json();
         if (data.success && Array.isArray(data.missions)) {
           setLiveMissions(data.missions);
@@ -96,7 +97,7 @@ export default function AdminWorkspace({ adminUser, onLogout, stations = [], hel
   useEffect(() => {
     const fetchComplaints = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/admin/complaints`);
+        const res = await fetch(`${API_BASE_URL}/api/admin/complaints`, { headers: adminHeaders });
         const data = await res.json();
         if (data.success && Array.isArray(data.complaints)) {
           setComplaintQueue(data.complaints);
@@ -112,7 +113,7 @@ export default function AdminWorkspace({ adminUser, onLogout, stations = [], hel
   useEffect(() => {
     const fetchOverview = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/admin/overview`);
+        const res = await fetch(`${API_BASE_URL}/api/admin/overview`, { headers: adminHeaders });
         const data = await res.json();
         if (data.success && data.stats) {
           setOverviewStats(data.stats);
