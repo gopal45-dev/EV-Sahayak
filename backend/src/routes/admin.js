@@ -126,13 +126,13 @@ router.post('/subscriptions', (req, res) => {
     subscriberName: subscriberName || 'EV Rider',
     email: email || '',
     phone: phone || '',
-    planType: planType || 'MONTHLY_PRO',
-    planName: planName || 'EV Sahayak Pro Pass (Monthly)',
+    planType: planType || 'QUARTERLY_PRO',
+    planName: planName || 'EV Sahayak Pro Pass (3 Months)',
     amount: Number(amount) || 299,
     gatewayRef: gatewayRef || `pay_${Date.now()}`,
     status: 'ACTIVE',
     startDate: new Date().toISOString(),
-    expiryDate: new Date(Date.now() + (planType === 'ANNUAL_PRO' ? 365 : 30) * 24 * 60 * 60 * 1000).toISOString(),
+    expiryDate: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
     freeUnlocksUsed: 0
   };
   subscriptions.unshift(newSub);

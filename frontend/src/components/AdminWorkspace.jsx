@@ -59,6 +59,51 @@ export default function AdminWorkspace({ adminUser, onLogout, stations = [], hel
 
   // 1. Pro Subscriptions & Recurring Revenue State (real backend data)
   const [subscriptions, setSubscriptions] = useState([]);
+  const [managedUsers, setManagedUsers] = useState([]);
+  const [warningInputs, setWarningInputs] = useState({});
+
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/admin/users`, { headers: adminHeaders });
+        const data = await res.json();
+        if (data.success && Array.isArray(data.users)) {
+          setManagedUsers(data.users);
+        }
+      } catch (e) {}
+    };
+    fetchUsers();
+  }, []);
+
+  const handleToggleBan = async (userId) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/users/${userId}/ban`, {
+        method: 'PATCH',
+        headers: adminHeaders
+      });
+      const data = await res.json();
+      if (data.success && data.user) {
+        setManagedUsers(prev => prev.map(u => u.id === userId ? data.user : u));
+      }
+    } catch (e) {}
+  };
+
+  const handleSendWarning = async (userId) => {
+    const msg = (warningInputs[userId] || '').trim();
+    if (!msg) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/users/${userId}/warn`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: msg })
+      });
+      const data = await res.json();
+      if (data.success && data.user) {
+        setManagedUsers(prev => prev.map(u => u.id === userId ? data.user : u));
+        setWarningInputs(prev => ({ ...prev, [userId]: '' }));
+      }
+    } catch (e) {}
+  };
 
   useEffect(() => {
     const fetchSubscriptions = async () => {
@@ -338,6 +383,15 @@ export default function AdminWorkspace({ adminUser, onLogout, stations = [], hel
           >
             <ShieldAlert size={15} />
             <span>Disputes & Refunds ({complaintQueue.filter(c => c.status === 'PENDING_AUDIT').length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('users')}
+            className={activeTab === 'users' ? 'btn-primary' : 'btn-secondary'}
+            style={{ padding: '8px 16px', fontSize: '0.85rem' }}
+          >
+            <Users size={15} />
+            <span>Users & Moderation ({managedUsers.length})</span>
           </button>
         </div>
 
@@ -891,6 +945,60 @@ export default function AdminWorkspace({ adminUser, onLogout, stations = [], hel
                         Resolved & Handled
                       </span>
                     )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 7: USERS & MODERATION (BAN / WARN) */}
+        {activeTab === 'users' && (
+          <div>
+            <h2 style={{ fontSize: '1.2rem', marginBottom: '16px', color: isHoneybee ? '#000000' : '#ffffff' }}>
+              Platform Users & Moderation
+            </h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {managedUsers.map(user => (
+                <div key={user.id} className="pro-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: '1rem' }}>
+                        {user.name} <span style={{ fontSize: '0.75rem', color: '#64748b' }}>({user.role})</span>
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                        Phone: {user.phone} • Warnings: {user.warnings?.length || 0}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <span className={`badge-clean ${user.status === 'BANNED' ? 'badge-red' : 'badge-green'}`}>
+                        {user.status}
+                      </span>
+                      <button
+                        onClick={() => handleToggleBan(user.id)}
+                        className={user.status === 'BANNED' ? 'btn-primary' : 'btn-secondary'}
+                        style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                      >
+                        {user.status === 'BANNED' ? 'Unban User' : 'Ban User'}
+                      </button>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <input
+                      type="text"
+                      className="input-pro"
+                      placeholder="Type warning message to send to user..."
+                      value={warningInputs[user.id] || ''}
+                      onChange={(e) => setWarningInputs(prev => ({ ...prev, [user.id]: e.target.value }))}
+                      style={{ flex: 1, padding: '8px 12px', fontSize: '0.82rem' }}
+                    />
+                    <button
+                      onClick={() => handleSendWarning(user.id)}
+                      className="btn-primary"
+                      style={{ padding: '8px 14px', fontSize: '0.82rem' }}
+                    >
+                      Send Warning
+                    </button>
                   </div>
                 </div>
               ))}
