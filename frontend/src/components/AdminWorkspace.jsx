@@ -61,6 +61,81 @@ export default function AdminWorkspace({ adminUser, onLogout, stations = [], hel
   const [subscriptions, setSubscriptions] = useState([]);
   const [managedUsers, setManagedUsers] = useState([]);
   const [warningInputs, setWarningInputs] = useState({});
+  const [analytics, setAnalytics] = useState({ userGrowth: [], priceBreakdown: [] });
+  const [bankData, setBankData] = useState({ bankAccount: null, availableBalance: 0, totalWithdrawn: 0, withdrawals: [] });
+  const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [bankForm, setBankForm] = useState({ accountHolder: '', bankName: '', accountNumber: '', ifsc: '' });
+  const [bankMessage, setBankMessage] = useState('');
+  const [showBankForm, setShowBankForm] = useState(false);
+
+  useEffect(() => {
+    const fetchAnalyticsAndBank = async () => {
+      try {
+        const [aRes, bRes] = await Promise.all([
+          fetch(`${API_BASE_URL}/api/admin/analytics`, { headers: adminHeaders }),
+          fetch(`${API_BASE_URL}/api/admin/bank`, { headers: adminHeaders })
+        ]);
+        const aData = await aRes.json();
+        const bData = await bRes.json();
+        if (aData.success) setAnalytics({ userGrowth: aData.userGrowth || [], priceBreakdown: aData.priceBreakdown || [] });
+        if (bData.success) setBankData(bData);
+      } catch (e) {}
+    };
+    fetchAnalyticsAndBank();
+  }, []);
+
+  const handleLinkBank = async (e) => {
+    e.preventDefault();
+    setBankMessage('');
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/bank/link`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify(bankForm)
+      });
+      const data = await res.json();
+      if (data.success) {
+        setBankData(prev => ({ ...prev, bankAccount: data.bankAccount }));
+        setBankMessage('✓ Bank account linked.');
+        setShowBankForm(false);
+      } else {
+        setBankMessage(data.message || 'Failed to link bank account.');
+      }
+    } catch (e) {
+      setBankMessage('Server error linking bank account.');
+    }
+  };
+
+  const handleWithdraw = async () => {
+    setBankMessage('');
+    const amt = Number(withdrawAmount);
+    if (!amt || amt <= 0) {
+      setBankMessage('Enter a valid amount.');
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/bank/withdraw`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: amt })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setBankData(prev => ({
+          ...prev,
+          availableBalance: data.availableBalance,
+          totalWithdrawn: prev.totalWithdrawn + amt,
+          withdrawals: [data.withdrawal, ...(prev.withdrawals || [])]
+        }));
+        setWithdrawAmount('');
+        setBankMessage(`✓ ${data.message}`);
+      } else {
+        setBankMessage(data.message || 'Withdrawal failed.');
+      }
+    } catch (e) {
+      setBankMessage('Server error processing withdrawal.');
+    }
+  };
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -517,6 +592,114 @@ export default function AdminWorkspace({ adminUser, onLogout, stations = [], hel
                     ))
                   )}
                 </div>
+              </div>
+            </div>
+
+            {/* User Growth & Price Breakdown Charts + Admin Bank Withdrawal */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px', marginTop: '20px' }}>
+              {/* User Growth Chart */}
+              <div className="pro-card" style={{ padding: '20px' }}>
+                <h4 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '14px', color: isHoneybee ? '#000000' : '#ffffff' }}>
+                  User Growth Chart (Riders & Helpers)
+                </h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {analytics.userGrowth.map((item) => {
+                    const maxVal = Math.max(1, ...analytics.userGrowth.map(u => u.riders + u.helpers));
+                    const pct = Math.round(((item.riders + item.helpers) / maxVal) * 100);
+                    return (
+                      <div key={item.label}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
+                          <span style={{ fontWeight: 700 }}>{item.label}</span>
+                          <span style={{ color: '#64748b' }}>{item.riders} Riders • {item.helpers} Helpers</span>
+                        </div>
+                        <div style={{ height: '10px', background: isHoneybee ? '#f4f4f5' : '#27272a', borderRadius: '999px', overflow: 'hidden' }}>
+                          <div style={{ width: `${pct}%`, height: '100%', background: '#facc15', borderRadius: '999px' }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Price & Revenue Chart */}
+              <div className="pro-card" style={{ padding: '20px' }}>
+                <h4 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '14px', color: isHoneybee ? '#000000' : '#ffffff' }}>
+                  Price & Revenue Breakdown
+                </h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {analytics.priceBreakdown.map((item) => {
+                    const maxRev = Math.max(1, ...analytics.priceBreakdown.map(p => p.amount));
+                    const pct = Math.round((item.amount / maxRev) * 100);
+                    return (
+                      <div key={item.label}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '4px' }}>
+                          <span style={{ fontWeight: 700 }}>{item.label}</span>
+                          <span style={{ fontWeight: 800, color: '#10b981' }}>₹{item.amount}</span>
+                        </div>
+                        <div style={{ height: '10px', background: isHoneybee ? '#f4f4f5' : '#27272a', borderRadius: '999px', overflow: 'hidden' }}>
+                          <div style={{ width: `${pct}%`, height: '100%', background: '#10b981', borderRadius: '999px' }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Admin Bank Account & Withdrawal */}
+              <div className="pro-card" style={{ padding: '20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <h4 style={{ fontSize: '1rem', fontWeight: 800, color: isHoneybee ? '#000000' : '#ffffff' }}>
+                    Admin Bank & Withdrawals
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => setShowBankForm(prev => !prev)}
+                    className="btn-secondary"
+                    style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                  >
+                    {showBankForm ? 'Close' : 'Update Bank'}
+                  </button>
+                </div>
+
+                {bankData.bankAccount && (
+                  <div style={{ fontSize: '0.8rem', color: '#64748b', marginBottom: '12px' }}>
+                    Linked: <strong>{bankData.bankAccount.bankName}</strong> ({bankData.bankAccount.accountNumberMasked}) • IFSC: {bankData.bankAccount.ifsc}
+                  </div>
+                )}
+
+                <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#10b981', marginBottom: '12px' }}>
+                  Available: ₹{bankData.availableBalance}
+                </div>
+
+                {showBankForm ? (
+                  <form onSubmit={handleLinkBank} style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '10px' }}>
+                    <input className="input-pro" placeholder="Account Holder Name" value={bankForm.accountHolder} onChange={e => setBankForm(p => ({ ...p, accountHolder: e.target.value }))} required />
+                    <input className="input-pro" placeholder="Bank Name" value={bankForm.bankName} onChange={e => setBankForm(p => ({ ...p, bankName: e.target.value }))} required />
+                    <input className="input-pro" placeholder="Account Number" value={bankForm.accountNumber} onChange={e => setBankForm(p => ({ ...p, accountNumber: e.target.value }))} required />
+                    <input className="input-pro" placeholder="IFSC Code" value={bankForm.ifsc} onChange={e => setBankForm(p => ({ ...p, ifsc: e.target.value }))} required />
+                    <button type="submit" className="btn-primary" style={{ padding: '8px', fontSize: '0.82rem' }}>Save Bank Account</button>
+                  </form>
+                ) : (
+                  <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+                    <input
+                      type="number"
+                      className="input-pro"
+                      placeholder="Amount (₹)"
+                      value={withdrawAmount}
+                      onChange={e => setWithdrawAmount(e.target.value)}
+                      style={{ flex: 1, padding: '8px 10px', fontSize: '0.85rem' }}
+                    />
+                    <button type="button" onClick={handleWithdraw} className="btn-primary" style={{ padding: '8px 14px', fontSize: '0.82rem' }}>
+                      Withdraw
+                    </button>
+                  </div>
+                )}
+
+                {bankMessage && (
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: bankMessage.startsWith('✓') ? '#10b981' : '#ef4444' }}>
+                    {bankMessage}
+                  </div>
+                )}
               </div>
             </div>
           </div>

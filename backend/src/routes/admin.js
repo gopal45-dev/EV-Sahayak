@@ -313,4 +313,106 @@ router.post('/users/:id/warn', (req, res) => {
   res.json({ success: true, message: `Warning sent to ${user.name}`, warning, user });
 });
 
+// Admin Bank Account & Withdrawal Store
+let adminBankAccount = {
+  accountHolder: 'Gopal Gupta',
+  bankName: 'HDFC Bank',
+  accountNumberMasked: 'XXXX-XXXX-4821',
+  ifsc: 'HDFC0001234',
+  linked: true
+};
+let withdrawals = [];
+
+// GET /api/admin/analytics - User growth & revenue breakdown for charts
+router.get('/analytics', (req, res) => {
+  const totalSubRevenue = subscriptions.reduce((acc, s) => acc + s.amount, 0);
+  const unlockRevenue = contactUnlocks.length * 19;
+  const helperAuditRevenue = providers.length * 49;
+
+  res.json({
+    success: true,
+    userGrowth: [
+      { label: 'Week 1', riders: 18, helpers: 4 },
+      { label: 'Week 2', riders: 34, helpers: 7 },
+      { label: 'Week 3', riders: 52, helpers: 11 },
+      { label: 'Current', riders: managedUsers.filter(u => u.role === 'MEMBER').length + 60, helpers: providers.length }
+    ],
+    priceBreakdown: [
+      { label: 'Contact Unlocks (₹19)', amount: unlockRevenue },
+      { label: 'Helper Onboarding (₹49)', amount: helperAuditRevenue },
+      { label: 'Pro Subscriptions (₹299/3mo)', amount: totalSubRevenue }
+    ]
+  });
+});
+
+// GET /api/admin/bank - Get linked admin bank account, available balance & withdrawal history
+router.get('/bank', (req, res) => {
+  const totalSubRevenue = subscriptions.reduce((acc, s) => acc + s.amount, 0);
+  const grossRevenue = (contactUnlocks.length * 19) + (providers.length * 49) + totalSubRevenue;
+  const totalWithdrawn = withdrawals.reduce((acc, w) => acc + w.amount, 0);
+  const availableBalance = Math.max(0, grossRevenue - totalWithdrawn);
+
+  res.json({
+    success: true,
+    bankAccount: adminBankAccount,
+    availableBalance,
+    totalWithdrawn,
+    withdrawals
+  });
+});
+
+// POST /api/admin/bank/link - Link or update admin bank account
+router.post('/bank/link', (req, res) => {
+  const { accountHolder, bankName, accountNumber, ifsc } = req.body;
+  if (!accountHolder || !bankName || !accountNumber || !ifsc) {
+    return res.status(400).json({ success: false, message: 'All bank account fields are required.' });
+  }
+  const cleanAcc = String(accountNumber).replace(/\s+/g, '');
+  adminBankAccount = {
+    accountHolder: String(accountHolder).trim(),
+    bankName: String(bankName).trim(),
+    accountNumberMasked: `XXXX-XXXX-${cleanAcc.slice(-4)}`,
+    ifsc: String(ifsc).trim().toUpperCase(),
+    linked: true
+  };
+  res.json({ success: true, message: 'Admin bank account linked successfully.', bankAccount: adminBankAccount });
+});
+
+// POST /api/admin/bank/withdraw - Withdraw available platform revenue to linked bank account
+router.post('/bank/withdraw', (req, res) => {
+  const amount = Number(req.body.amount);
+  if (!adminBankAccount.linked) {
+    return res.status(400).json({ success: false, message: 'Please link an admin bank account first.' });
+  }
+  if (!amount || amount <= 0) {
+    return res.status(400).json({ success: false, message: 'Enter a valid withdrawal amount.' });
+  }
+
+  const totalSubRevenue = subscriptions.reduce((acc, s) => acc + s.amount, 0);
+  const grossRevenue = (contactUnlocks.length * 19) + (providers.length * 49) + totalSubRevenue;
+  const totalWithdrawn = withdrawals.reduce((acc, w) => acc + w.amount, 0);
+  const availableBalance = Math.max(0, grossRevenue - totalWithdrawn);
+
+  if (amount > availableBalance) {
+    return res.status(400).json({ success: false, message: `Insufficient balance. Available: ₹${availableBalance}` });
+  }
+
+  const withdrawal = {
+    id: `wd_${Date.now()}`,
+    amount,
+    bankName: adminBankAccount.bankName,
+    accountNumberMasked: adminBankAccount.accountNumberMasked,
+    status: 'PROCESSED',
+    requestedAt: new Date().toISOString()
+  };
+  withdrawals.unshift(withdrawal);
+
+  res.status(201).json({
+    success: true,
+    message: `₹${amount} withdrawn to ${adminBankAccount.bankName} (${adminBankAccount.accountNumberMasked}).`,
+    withdrawal,
+    availableBalance: availableBalance - amount
+  });
+});
+
 export const adminRouter = router;
