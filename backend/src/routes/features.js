@@ -1,6 +1,12 @@
 import express from 'express';
+import { getActiveBroadcast } from './admin.js';
 
 export const featuresRouter = express.Router();
+
+// Public endpoint for active city-wide alert banner
+featuresRouter.get('/broadcast', (req, res) => {
+  res.json({ success: true, broadcast: getActiveBroadcast() });
+});
 
 // 1. BESCOM Bengaluru Time-of-Day Grid Tariff Telemetry
 featuresRouter.get('/tariffs', (req, res) => {

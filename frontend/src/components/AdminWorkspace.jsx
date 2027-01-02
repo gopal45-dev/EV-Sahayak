@@ -67,6 +67,61 @@ export default function AdminWorkspace({ adminUser, onLogout, stations = [], hel
   const [bankForm, setBankForm] = useState({ accountHolder: '', bankName: '', accountNumber: '', ifsc: '' });
   const [bankMessage, setBankMessage] = useState('');
   const [showBankForm, setShowBankForm] = useState(false);
+  const [showAddStation, setShowAddStation] = useState(false);
+  const [newStationForm, setNewStationForm] = useState({ name: '', operator: '', address: '', landmark: '', lat: '12.9716', lng: '77.5946', connectorType: 'Type 2' });
+  const [broadcastMsg, setBroadcastMsg] = useState('');
+  const [broadcastStatus, setBroadcastStatus] = useState('');
+
+  const handlePublishBroadcast = async (active = true) => {
+    setBroadcastStatus('');
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/broadcast`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: broadcastMsg, severity: 'WARNING', active })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setBroadcastStatus(active ? '✓ Broadcast alert published to all riders.' : '✓ Broadcast alert cleared.');
+        if (!active) setBroadcastMsg('');
+      } else {
+        setBroadcastStatus(data.message || 'Failed to update broadcast.');
+      }
+    } catch (e) {
+      setBroadcastStatus('Server error updating broadcast.');
+    }
+  };
+
+  const handleHelperKyc = async (providerId, status) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/providers/${providerId}/kyc`, {
+        method: 'PATCH',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      const data = await res.json();
+      if (data.success && data.provider) {
+        setHelperList(prev => prev.map(h => h.id === providerId ? { ...h, kycStatus: status, verified: status === 'APPROVED' } : h));
+      }
+    } catch (e) {}
+  };
+
+  const handleAddStation = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/stations`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify(newStationForm)
+      });
+      const data = await res.json();
+      if (data.success && data.station) {
+        setStationList(prev => [data.station, ...prev]);
+        setNewStationForm({ name: '', operator: '', address: '', landmark: '', lat: '12.9716', lng: '77.5946', connectorType: 'Type 2' });
+        setShowAddStation(false);
+      }
+    } catch (e) {}
+  };
 
   useEffect(() => {
     const fetchAnalyticsAndBank = async () => {
@@ -701,6 +756,36 @@ export default function AdminWorkspace({ adminUser, onLogout, stations = [], hel
                   </div>
                 )}
               </div>
+
+              {/* City-Wide Broadcast Alert */}
+              <div className="pro-card" style={{ padding: '20px' }}>
+                <h4 style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '10px', color: isHoneybee ? '#000000' : '#ffffff' }}>
+                  City-Wide Broadcast Alert
+                </h4>
+                <p style={{ fontSize: '0.78rem', color: '#64748b', marginBottom: '10px' }}>
+                  Send an emergency or grid-outage banner to all active riders.
+                </p>
+                <input
+                  className="input-pro"
+                  placeholder="e.g. BESCOM grid maintenance in Indiranagar 4–6 PM"
+                  value={broadcastMsg}
+                  onChange={e => setBroadcastMsg(e.target.value)}
+                  style={{ width: '100%', marginBottom: '10px', fontSize: '0.82rem' }}
+                />
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button type="button" onClick={() => handlePublishBroadcast(true)} className="btn-primary" style={{ flex: 1, padding: '8px', fontSize: '0.8rem' }}>
+                    Publish Alert
+                  </button>
+                  <button type="button" onClick={() => handlePublishBroadcast(false)} className="btn-secondary" style={{ padding: '8px 12px', fontSize: '0.8rem' }}>
+                    Clear
+                  </button>
+                </div>
+                {broadcastStatus && (
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, marginTop: '8px', color: broadcastStatus.startsWith('✓') ? '#10b981' : '#ef4444' }}>
+                    {broadcastStatus}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -885,6 +970,13 @@ export default function AdminWorkspace({ adminUser, onLogout, stations = [], hel
               {/* Status Filter Pills & API Sync Trigger */}
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                 <button
+                  onClick={() => setShowAddStation(prev => !prev)}
+                  className="btn-secondary"
+                  style={{ padding: '5px 12px', fontSize: '0.78rem' }}
+                >
+                  {showAddStation ? 'Close Form' : '+ Add Station'}
+                </button>
+                <button
                   onClick={handleSyncStations}
                   disabled={isSyncingStations}
                   className="btn-primary"
@@ -1042,7 +1134,23 @@ export default function AdminWorkspace({ adminUser, onLogout, stations = [], hel
                     <div style={{ color: '#15803d', marginTop: '2px', fontWeight: 600 }}>Equipment: 3.3kW Portable Charger + 15m Extension Verified</div>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '8px', borderTop: isHoneybee ? '1.5px solid #e4e4e7' : '1px solid #1e293b' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', paddingTop: '8px', borderTop: isHoneybee ? '1.5px solid #e4e4e7' : '1px solid #1e293b' }}>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <button
+                        onClick={() => handleHelperKyc(hlp.id, 'APPROVED')}
+                        className="btn-primary"
+                        style={{ padding: '5px 10px', fontSize: '0.72rem' }}
+                      >
+                        {hlp.kycStatus === 'APPROVED' ? '✓ KYC Approved' : 'Approve KYC'}
+                      </button>
+                      <button
+                        onClick={() => handleHelperKyc(hlp.id, 'REJECTED')}
+                        className="btn-secondary"
+                        style={{ padding: '5px 10px', fontSize: '0.72rem', color: '#ef4444' }}
+                      >
+                        {hlp.kycStatus === 'REJECTED' ? '✕ KYC Rejected' : 'Reject KYC'}
+                      </button>
+                    </div>
                     <button
                       onClick={() => handleToggleHelperAudit(hlp.id)}
                       className="btn-secondary"

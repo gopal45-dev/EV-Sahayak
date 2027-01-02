@@ -415,4 +415,68 @@ router.post('/bank/withdraw', (req, res) => {
   });
 });
 
+// POST /api/admin/stations - Admin directly adds a new VERIFIED charging station
+router.post('/stations', async (req, res) => {
+  try {
+    const { name, operator, address, landmark, lat, lng, connectorType } = req.body;
+    if (!name || !address) {
+      return res.status(400).json({ success: false, message: 'Station name and address are required.' });
+    }
+    const newStation = {
+      id: `st_admin_${Date.now()}`,
+      name: String(name).trim(),
+      operator: String(operator || 'EV Sahayak Verified').trim(),
+      address: String(address).trim(),
+      landmark: String(landmark || '').trim(),
+      location: {
+        type: 'Point',
+        coordinates: [Number(lng) || 77.5946, Number(lat) || 12.9716]
+      },
+      connectors: [
+        { connectorType: connectorType || 'Type 2', powerKw: 22, status: 'AVAILABLE' }
+      ],
+      verificationStatus: 'VERIFIED',
+      reportsCount: 0
+    };
+    res.status(201).json({ success: true, message: `Station "${newStation.name}" added and verified.`, station: newStation });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// PATCH /api/admin/providers/:id/kyc - Approve or reject helper KYC documents
+router.patch('/providers/:id/kyc', (req, res) => {
+  const { status } = req.body; // 'APPROVED' or 'REJECTED'
+  if (status !== 'APPROVED' && status !== 'REJECTED') {
+    return res.status(400).json({ success: false, message: 'Status must be APPROVED or REJECTED.' });
+  }
+  const provider = providers.find(p => p.id === req.params.id);
+  if (!provider) {
+    return res.status(404).json({ success: false, message: 'Helper provider not found.' });
+  }
+  provider.kycStatus = status;
+  provider.verified = status === 'APPROVED';
+  res.json({ success: true, message: `Helper ${provider.displayName || provider.name} KYC ${status}.`, provider });
+});
+
+// City-wide Broadcast Alert Store
+let activeBroadcast = { active: false, message: '', severity: 'WARNING', updatedAt: null };
+
+export const getActiveBroadcast = () => activeBroadcast;
+
+// POST /api/admin/broadcast - Publish or clear a city-wide emergency/service alert
+router.post('/broadcast', (req, res) => {
+  const { message, severity = 'WARNING', active = true } = req.body;
+  if (active && (!message || typeof message !== 'string' || !message.trim())) {
+    return res.status(400).json({ success: false, message: 'Broadcast message is required when active.' });
+  }
+  activeBroadcast = {
+    active: Boolean(active),
+    message: active ? message.trim() : '',
+    severity: ['INFO', 'WARNING', 'CRITICAL'].includes(severity) ? severity : 'WARNING',
+    updatedAt: new Date().toISOString()
+  };
+  res.json({ success: true, broadcast: activeBroadcast });
+});
+
 export const adminRouter = router;
